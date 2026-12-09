@@ -471,8 +471,8 @@ public sealed class ClinicDataService : IClinicDataService
         var p = new DynamicParameters();
         if (filter != null)
         {
-            if (filter.From.HasValue) { where.Add("a.StartTime >= @From"); p.Add("From", _d.Dt(filter.From)); }
-            if (filter.To.HasValue) { where.Add("a.StartTime < @To"); p.Add("To", _d.Dt(filter.To)); }
+            if (filter.From.HasValue) { where.Add("a.StartTime >= @pFrom"); p.Add("pFrom", _d.Dt(filter.From)); }
+            if (filter.To.HasValue) { where.Add("a.StartTime < @pTo"); p.Add("pTo", _d.Dt(filter.To)); }
             if (filter.DoctorId.HasValue) { where.Add("a.DoctorId = @DoctorId"); p.Add("DoctorId", filter.DoctorId.Value); }
             if (filter.PatientId.HasValue) { where.Add("a.PatientId = @PatientId"); p.Add("PatientId", filter.PatientId.Value); }
             if (filter.Status.HasValue) { where.Add("a.Status = @Status"); p.Add("Status", (int)filter.Status.Value); }
@@ -545,12 +545,12 @@ public sealed class ClinicDataService : IClinicDataService
         await using var conn = await OpenAsync(ct).ConfigureAwait(false);
         var end = start.AddMinutes(durationMinutes);
         var sql = "SELECT StartTime, DurationMinutes FROM Appointments " +
-                  "WHERE DoctorId = @doctorId AND Status <> @cancelled AND StartTime >= @from AND StartTime < @to";
+                  "WHERE DoctorId = @doctorId AND Status <> @cancelled AND StartTime >= @pFrom AND StartTime < @pTo";
         var p = new DynamicParameters();
         p.Add("doctorId", doctorId);
         p.Add("cancelled", (int)AppointmentStatus.Cancelled);
-        p.Add("from", _d.Dt(start.AddDays(-1)));
-        p.Add("to", _d.Dt(end.AddDays(1)));
+        p.Add("pFrom", _d.Dt(start.AddDays(-1)));
+        p.Add("pTo", _d.Dt(end.AddDays(1)));
         if (excludeAppointmentId.HasValue)
         {
             sql += " AND Id <> @excludeId";
@@ -575,13 +575,13 @@ public sealed class ClinicDataService : IClinicDataService
         DynamicParameters DayParams(AppointmentStatus? st = null)
         {
             var p = new DynamicParameters();
-            p.Add("from", _d.Dt(from));
-            p.Add("to", _d.Dt(to));
+            p.Add("pFrom", _d.Dt(from));
+            p.Add("pTo", _d.Dt(to));
             if (st.HasValue) p.Add("st", (int)st.Value);
             return p;
         }
 
-        const string day = "Appointments WHERE StartTime >= @from AND StartTime < @to";
+        const string day = "Appointments WHERE StartTime >= @pFrom AND StartTime < @pTo";
         var stats = new DashboardStats
         {
             TodayTotal = await CountAsync(day, DayParams()).ConfigureAwait(false),
@@ -590,10 +590,10 @@ public sealed class ClinicDataService : IClinicDataService
         };
 
         var up = new DynamicParameters();
-        up.Add("now", _d.Dt(now));
-        up.Add("end", _d.Dt(now.AddDays(7)));
+        up.Add("pNow", _d.Dt(now));
+        up.Add("pEnd", _d.Dt(now.AddDays(7)));
         up.Add("st", (int)AppointmentStatus.Cancelled);
-        stats.UpcomingWeek = await CountAsync("Appointments WHERE StartTime >= @now AND StartTime < @end AND Status <> @st", up).ConfigureAwait(false);
+        stats.UpcomingWeek = await CountAsync("Appointments WHERE StartTime >= @pNow AND StartTime < @pEnd AND Status <> @st", up).ConfigureAwait(false);
 
         stats.TotalPatients = await CountAsync("Patients WHERE 1 = 1", new DynamicParameters()).ConfigureAwait(false);
         stats.ActiveDoctors = await CountAsync("Doctors WHERE IsActive = 1", new DynamicParameters()).ConfigureAwait(false);
