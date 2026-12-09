@@ -29,6 +29,29 @@ jobs:
       - name: Publish (single-file EXE)
         run: dotnet publish ClinicApp/ClinicApp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 
+      - name: Smoke test (launch app + screenshot)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "publish/ClinicApp.exe" -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) { Write-Error "App exited early with code $($p.ExitCode)"; exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("screenshot-dashboard.png")
+          Stop-Process -Id $p.Id -Force
+          if (Test-Path "$env:APPDATA/ClinicApp/clinic.db") { Write-Host "SQLite database created OK" } else { Write-Error "clinic.db not created"; exit 1 }
+
+      - name: Upload screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: screenshot-dashboard.png
+          if-no-files-found: ignore
+
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path publish/* -DestinationPath ClinicApp-win-x64.zip
