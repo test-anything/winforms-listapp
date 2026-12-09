@@ -280,7 +280,10 @@ public class MainForm : Form
         var p = Data?.Profile;
         if (p != null)
         {
-            _connLabel.Text = $"●  {p.Name}  ({Theme.DbTypeShort(p.Type)})";
+            var shortType = Theme.DbTypeShort(p.Type);
+            _connLabel.Text = p.Name.Contains(shortType, StringComparison.OrdinalIgnoreCase)
+                ? $"●  {p.Name}"
+                : $"●  {p.Name}  ({shortType})";
             _connLabel.ForeColor = Theme.Success;
             _connLabel.BackColor = ColorTranslator.FromHtml("#F0FDF4");
         }
