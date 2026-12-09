@@ -1,0 +1,44 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<Module version="122010400" xmlns="http://xmlns.oracle.com/Forms">
+   <FormModule Name="DOCTORS" Title="الأطباء" ConsoleWindow="WINDOW1" MenuModule="DEFAULT&amp;SMARTBAR">
+      <Coordinate CharacterCellWidth="5" RealUnit="Point" DefaultFontScaling="true" CharacterCellHeight="14" CoordinateSystem="Real"/>
+      <Canvas Name="CANVAS1" CanvasType="Content" WindowName="WINDOW1" Width="640" Height="330" ViewportWidth="640" ViewportHeight="330"/>
+      <Alert Name="AL_MSG" Title="تنبيه" AlertStyle="Note" AlertMessage=" " Button1Label="موافق" DefaultAlertButton="Button 1"/>
+      <Alert Name="AL_CONFIRM" Title="تأكيد" AlertStyle="Caution" AlertMessage=" " Button1Label="نعم" Button2Label="لا" DefaultAlertButton="Button 2"/>
+      <ProgramUnit Name="SHOW_MSG" ProgramUnitType="Procedure" ProgramUnitText="PROCEDURE show_msg (p_text IN VARCHAR2) IS&#10;  v_btn NUMBER;&#10;BEGIN&#10;  SET_ALERT_PROPERTY('AL_MSG', ALERT_MESSAGE_TEXT, p_text);&#10;  v_btn := SHOW_ALERT('AL_MSG');&#10;END;"/>
+      <ProgramUnit Name="CONFIRM_YES" ProgramUnitType="Function" ProgramUnitText="FUNCTION confirm_yes (p_text IN VARCHAR2) RETURN BOOLEAN IS&#10;  v_btn NUMBER;&#10;BEGIN&#10;  SET_ALERT_PROPERTY('AL_CONFIRM', ALERT_MESSAGE_TEXT, p_text);&#10;  v_btn := SHOW_ALERT('AL_CONFIRM');&#10;  RETURN v_btn = ALERT_BUTTON1;&#10;END;"/>
+      <ProgramUnit Name="CLEAN_ERR" ProgramUnitType="Function" ProgramUnitText="FUNCTION clean_err (p_err IN VARCHAR2) RETURN VARCHAR2 IS&#10;  v_txt VARCHAR2(2000) := p_err;&#10;  v_pos NUMBER;&#10;BEGIN&#10;  IF SUBSTR(v_txt, 1, 4) = 'ORA-' THEN&#10;    v_pos := INSTR(v_txt, ': ');&#10;    IF v_pos &gt; 0 THEN v_txt := SUBSTR(v_txt, v_pos + 2); END IF;&#10;  END IF;&#10;  v_pos := INSTR(v_txt, CHR(10));&#10;  IF v_pos &gt; 0 THEN v_txt := SUBSTR(v_txt, 1, v_pos - 1); END IF;&#10;  RETURN v_txt;&#10;END;"/>
+      <Trigger Name="WHEN-NEW-FORM-INSTANCE" TriggerText="GO_BLOCK('DOCTORS');&#10;EXECUTE_QUERY;"/>
+      <Trigger Name="ON-ERROR" TriggerText="DECLARE&#10;  v_code NUMBER        := ERROR_CODE;&#10;  v_type VARCHAR2(3)   := ERROR_TYPE;&#10;  v_text VARCHAR2(2000):= ERROR_TEXT;&#10;BEGIN&#10;  IF v_code IN (40100, 40352) THEN          -- at first / last record&#10;    NULL;&#10;  ELSIF v_code = 40202 THEN                  -- field must be entered&#10;    show_msg('هذا الحقل مطلوب');&#10;  ELSIF DBMS_ERROR_CODE BETWEEN -20999 AND -20000 THEN&#10;    show_msg(clean_err(DBMS_ERROR_TEXT));&#10;  ELSE&#10;    MESSAGE(v_type || '-' || TO_CHAR(v_code) || ': ' || v_text);&#10;  END IF;&#10;END;"/>
+      <Block Name="DOCTORS" DatabaseBlock="true" QueryDataSourceName="DOCTORS" QueryDataSourceType="Table" DMLDataName="DOCTORS" RecordOrientation="Vertical" RecordsDisplayCount="12" QueryAllowed="true" InsertAllowed="true" UpdateAllowed="true" DeleteAllowed="true" OrderByClause="fullname" DMLReturnValue="true">
+         <Item Name="ID" ItemType="Text Item" DataType="Number" MaximumLength="10" DatabaseItem="true" ColumnName="ID" CanvasName="CANVAS1" XPosition="590" YPosition="70" Width="40" Height="14" Prompt="رقم" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" InsertAllowed="false" UpdateAllowed="false"/>
+         <Item Name="FULLNAME" ItemType="Text Item" DataType="Char" MaximumLength="200" DatabaseItem="true" ColumnName="FULLNAME" CanvasName="CANVAS1" XPosition="410" YPosition="70" Width="175" Height="14" Prompt="اسم الطبيب" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" Required="true"/>
+         <Item Name="SPECIALTY" ItemType="Text Item" DataType="Char" MaximumLength="100" DatabaseItem="true" ColumnName="SPECIALTY" CanvasName="CANVAS1" XPosition="300" YPosition="70" Width="105" Height="14" Prompt="التخصص" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="PHONE" ItemType="Text Item" DataType="Char" MaximumLength="50" DatabaseItem="true" ColumnName="PHONE" CanvasName="CANVAS1" XPosition="200" YPosition="70" Width="95" Height="14" Prompt="الهاتف" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="CONSULTATIONFEE" ItemType="Text Item" DataType="Number" MaximumLength="12" DatabaseItem="true" ColumnName="CONSULTATIONFEE" CanvasName="CANVAS1" XPosition="110" YPosition="70" Width="85" Height="14" Prompt="رسوم الكشف" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" FormatMask="999,990.00" InitializeValue="0"/>
+         <Item Name="ISACTIVE" ItemType="Check Box" DataType="Number" MaximumLength="1" DatabaseItem="true" ColumnName="ISACTIVE" CanvasName="CANVAS1" XPosition="65" YPosition="70" Width="40" Height="14" Label="" Prompt="نشط" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" CheckedValue="1" UncheckedValue="0" InitializeValue="1"/>
+         <Trigger Name="PRE-DELETE" TriggerText="BEGIN&#10;  clinic_pkg.check_doctor_delete(:DOCTORS.ID);&#10;EXCEPTION&#10;  WHEN OTHERS THEN&#10;    show_msg(clean_err(SQLERRM));&#10;    RAISE FORM_TRIGGER_FAILURE;&#10;END;"/>
+      </Block>
+      <Block Name="CONTROL" DatabaseBlock="false" RecordsDisplayCount="1">
+         <Item Name="BTN_NEW" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="576" YPosition="20" Width="54" Height="18" Label="جديد">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('DOCTORS');&#10;CREATE_RECORD;"/>
+         </Item>
+         <Item Name="BTN_SAVE" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="516" YPosition="20" Width="54" Height="18" Label="حفظ">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('DOCTORS');&#10;COMMIT_FORM;&#10;IF FORM_SUCCESS THEN&#10;  show_msg('تم الحفظ بنجاح');&#10;END IF;"/>
+         </Item>
+         <Item Name="BTN_DELETE" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="456" YPosition="20" Width="54" Height="18" Label="حذف">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('DOCTORS');&#10;IF confirm_yes('هل تريد حذف السجل المحدد؟') THEN&#10;  DELETE_RECORD;&#10;  COMMIT_FORM;&#10;END IF;"/>
+         </Item>
+         <Item Name="BTN_REFRESH" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="389" YPosition="20" Width="61" Height="18" Label="تحديث">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('DOCTORS');&#10;EXECUTE_QUERY;"/>
+         </Item>
+         <Item Name="BTN_TOGGLE" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="250" YPosition="20" Width="133" Height="18" Label="تفعيل / إيقاف">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('DOCTORS');&#10;IF :DOCTORS.ID IS NOT NULL THEN&#10;  :DOCTORS.ISACTIVE := CASE WHEN :DOCTORS.ISACTIVE = 1 THEN 0 ELSE 1 END;&#10;  COMMIT_FORM;&#10;END IF;"/>
+         </Item>
+         <Item Name="BTN_EXIT" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="190" YPosition="20" Width="54" Height="18" Label="خروج">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="EXIT_FORM;"/>
+         </Item>
+      </Block>
+      <Window Name="WINDOW1" Title="الأطباء" Width="640" Height="330" PrimaryCanvas="CANVAS1"/>
+   </FormModule>
+</Module>

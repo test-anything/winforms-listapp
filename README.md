@@ -1,13 +1,36 @@
-# ListApp — Windows Forms
+# نظام حجوزات العيادة — ClinicApp (Windows Forms)
 
-تطبيق Windows Forms بسيط: تكتب نص في الـ TextBox وتضغط **إضافة** (Button) فيُضاف إلى الـ **ListBox**. فيه كمان حذف العنصر المحدد ومسح الكل وعدّاد.
+تطبيق سطح مكتب احترافي لإدارة حجوزات عيادة، بواجهة عربية كاملة (من اليمين لليسار)، ويتصل بأكثر من نوع قاعدة بيانات.
+
+## المزايا
+- **لوحة التحكم**: إحصائيات اليوم (المواعيد، المكتملة، الملغاة، الإيراد، القادمة خلال أسبوع) وجدول مواعيد اليوم.
+- **الحجوزات**: إضافة / تعديل / حذف، تغيير الحالة (مجدول، مؤكد، مكتمل، ملغي، لم يحضر)، فلترة بالتاريخ والطبيب والحالة والبحث، **منع تعارض المواعيد** لنفس الطبيب، وتصدير CSV.
+- **المرضى**: سجل كامل مع البحث وسجل مواعيد كل مريض.
+- **الأطباء**: التخصص، رسوم الكشف، تفعيل/إيقاف.
+- **الإعدادات**: حفظ **عدة اتصالات** بقواعد بيانات مختلفة واختيار الاتصال النشط، مع زر **فحص الاتصال** وإنشاء الجداول تلقائياً.
+
+## قواعد البيانات المدعومة
+| النوع | ملاحظات |
+|---|---|
+| SQLite | افتراضي، ملف محلي في `%AppData%\ClinicApp\clinic.db` — لا يحتاج أي تثبيت |
+| MySQL / MariaDB | تُنشأ قاعدة البيانات تلقائياً إن لم تكن موجودة |
+| SQL Server | يدعم مصادقة Windows أو اسم مستخدم/كلمة مرور |
+| PostgreSQL | |
+| Oracle | يُكتب اسم الخدمة (Service Name) في حقل قاعدة البيانات |
+
+الجداول (`Patients`, `Doctors`, `Appointments`) تُنشأ تلقائياً عند أول اتصال.
+الإعدادات تُحفظ في `%AppData%\ClinicApp\settings.json`، وكلمات المرور مشفّرة بـ Windows DPAPI.
 
 ## التشغيل محلياً (Windows)
 ```
-dotnet run --project ListApp
+dotnet run --project ClinicApp
+```
+
+## التصدير (ملف EXE واحد)
+```
+dotnet publish ClinicApp/ClinicApp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 ```
 
 ## CI/CD
-الـ workflow `.github/workflows/build.yml` يشتغل على `windows-latest` مع كل push:
-build → publish ملف EXE واحد (self-contained, win-x64) → يرفعه كـ Artifact.
-عند دفع tag مثل `v1.0.0` ينشئ Release ويرفق فيه الملف.
+الـ workflow `.github/workflows/build.yml` يبني المشروع على `windows-latest` مع كل push / pull request، وينشر ملف EXE واحد (self-contained, win-x64) كـ Artifact باسم `ClinicApp-win-x64`.
+عند دفع tag مثل `v1.0.0` ينشئ Release ويرفق فيه الملف المضغوط.
