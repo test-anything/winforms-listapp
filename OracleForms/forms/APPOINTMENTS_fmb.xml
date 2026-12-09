@@ -1,0 +1,131 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<Module version="122010400" xmlns="http://xmlns.oracle.com/Forms">
+   <FormModule Name="APPOINTMENTS" Title="الحجوزات" ConsoleWindow="WINDOW1" MenuModule="DEFAULT&amp;SMARTBAR">
+      <Coordinate CharacterCellWidth="5" RealUnit="Point" DefaultFontScaling="true" CharacterCellHeight="14" CoordinateSystem="Real"/>
+      <ModuleParameter Name="P_PATIENT_ID" ParameterDataType="Char" MaximumLength="20"/>
+      <Canvas Name="CANVAS1" CanvasType="Content" WindowName="WINDOW1" Width="860" Height="400" ViewportWidth="860" ViewportHeight="400"/>
+      <Alert Name="AL_MSG" Title="تنبيه" AlertStyle="Note" AlertMessage=" " Button1Label="موافق" DefaultAlertButton="Button 1"/>
+      <Alert Name="AL_CONFIRM" Title="تأكيد" AlertStyle="Caution" AlertMessage=" " Button1Label="نعم" Button2Label="لا" DefaultAlertButton="Button 2"/>
+      <RecordGroup Name="RG_PATIENTS" RecordGroupType="Query" RecordGroupQuery="SELECT id, fullname, phone FROM patients ORDER BY fullname">
+         <RecordGroupColumn Name="ID"/>
+         <RecordGroupColumn Name="FULLNAME"/>
+         <RecordGroupColumn Name="PHONE"/>
+      </RecordGroup>
+      <RecordGroup Name="RG_DOCTORS" RecordGroupType="Query" RecordGroupQuery="SELECT id, fullname, specialty, consultationfee FROM doctors WHERE isactive = 1 ORDER BY fullname">
+         <RecordGroupColumn Name="ID"/>
+         <RecordGroupColumn Name="FULLNAME"/>
+         <RecordGroupColumn Name="SPECIALTY"/>
+         <RecordGroupColumn Name="CONSULTATIONFEE"/>
+      </RecordGroup>
+      <RecordGroup Name="RG_FDOCTORS" RecordGroupType="Query" RecordGroupQuery="SELECT id, fullname, specialty FROM doctors ORDER BY fullname">
+         <RecordGroupColumn Name="ID"/>
+         <RecordGroupColumn Name="FULLNAME"/>
+         <RecordGroupColumn Name="SPECIALTY"/>
+      </RecordGroup>
+      <LOV Name="LOV_PATIENTS" RecordGroupName="RG_PATIENTS" Title="اختر المريض">
+         <LOVColumnMapping Name="ID" ReturnItem="APPOINTMENTS.PATIENTID" Title="رقم" DisplayWidth="30"/>
+         <LOVColumnMapping Name="FULLNAME" ReturnItem="APPOINTMENTS.PATIENT_NAME" Title="الاسم" DisplayWidth="150"/>
+         <LOVColumnMapping Name="PHONE" Title="الهاتف" DisplayWidth="80"/>
+      </LOV>
+      <LOV Name="LOV_DOCTORS" RecordGroupName="RG_DOCTORS" Title="اختر الطبيب">
+         <LOVColumnMapping Name="ID" ReturnItem="APPOINTMENTS.DOCTORID" Title="رقم" DisplayWidth="30"/>
+         <LOVColumnMapping Name="FULLNAME" ReturnItem="APPOINTMENTS.DOCTOR_NAME" Title="الطبيب" DisplayWidth="150"/>
+         <LOVColumnMapping Name="SPECIALTY" Title="التخصص" DisplayWidth="80"/>
+         <LOVColumnMapping Name="CONSULTATIONFEE" ReturnItem="APPOINTMENTS.FEE" Title="الرسوم" DisplayWidth="50"/>
+      </LOV>
+      <LOV Name="LOV_FDOCTORS" RecordGroupName="RG_FDOCTORS" Title="فلترة حسب الطبيب">
+         <LOVColumnMapping Name="ID" ReturnItem="CONTROL.F_DOCTOR_ID" Title="رقم" DisplayWidth="30"/>
+         <LOVColumnMapping Name="FULLNAME" ReturnItem="CONTROL.F_DOCTOR_NAME" Title="الطبيب" DisplayWidth="150"/>
+         <LOVColumnMapping Name="SPECIALTY" Title="التخصص" DisplayWidth="80"/>
+      </LOV>
+      <ProgramUnit Name="SHOW_MSG" ProgramUnitType="Procedure" ProgramUnitText="PROCEDURE show_msg (p_text IN VARCHAR2) IS&#10;  v_btn NUMBER;&#10;BEGIN&#10;  SET_ALERT_PROPERTY('AL_MSG', ALERT_MESSAGE_TEXT, p_text);&#10;  v_btn := SHOW_ALERT('AL_MSG');&#10;END;"/>
+      <ProgramUnit Name="CONFIRM_YES" ProgramUnitType="Function" ProgramUnitText="FUNCTION confirm_yes (p_text IN VARCHAR2) RETURN BOOLEAN IS&#10;  v_btn NUMBER;&#10;BEGIN&#10;  SET_ALERT_PROPERTY('AL_CONFIRM', ALERT_MESSAGE_TEXT, p_text);&#10;  v_btn := SHOW_ALERT('AL_CONFIRM');&#10;  RETURN v_btn = ALERT_BUTTON1;&#10;END;"/>
+      <ProgramUnit Name="CLEAN_ERR" ProgramUnitType="Function" ProgramUnitText="FUNCTION clean_err (p_err IN VARCHAR2) RETURN VARCHAR2 IS&#10;  v_txt VARCHAR2(2000) := p_err;&#10;  v_pos NUMBER;&#10;BEGIN&#10;  IF SUBSTR(v_txt, 1, 4) = 'ORA-' THEN&#10;    v_pos := INSTR(v_txt, ': ');&#10;    IF v_pos &gt; 0 THEN v_txt := SUBSTR(v_txt, v_pos + 2); END IF;&#10;  END IF;&#10;  v_pos := INSTR(v_txt, CHR(10));&#10;  IF v_pos &gt; 0 THEN v_txt := SUBSTR(v_txt, 1, v_pos - 1); END IF;&#10;  RETURN v_txt;&#10;END;"/>
+      <ProgramUnit Name="APPLY_FILTER" ProgramUnitType="Procedure" ProgramUnitText="PROCEDURE apply_filter IS&#10;  v_where VARCHAR2(2000);&#10;  PROCEDURE add_cond (p_cond IN VARCHAR2) IS&#10;  BEGIN&#10;    IF v_where IS NULL THEN v_where := p_cond; ELSE v_where := v_where || ' AND ' || p_cond; END IF;&#10;  END;&#10;BEGIN&#10;  IF :PARAMETER.P_PATIENT_ID IS NOT NULL THEN&#10;    add_cond('patientid = TO_NUMBER(:PARAMETER.P_PATIENT_ID)');&#10;  END IF;&#10;  IF :CONTROL.F_DATE_FROM IS NOT NULL THEN&#10;    add_cond('starttime &gt;= :CONTROL.F_DATE_FROM');&#10;  END IF;&#10;  IF :CONTROL.F_DATE_TO IS NOT NULL THEN&#10;    add_cond('starttime &lt; :CONTROL.F_DATE_TO + 1');&#10;  END IF;&#10;  IF :CONTROL.F_DOCTOR_ID IS NOT NULL THEN&#10;    add_cond('doctorid = :CONTROL.F_DOCTOR_ID');&#10;  END IF;&#10;  IF :CONTROL.F_STATUS &lt;&gt; -1 THEN&#10;    add_cond('status = :CONTROL.F_STATUS');&#10;  END IF;&#10;  IF :CONTROL.F_SEARCH IS NOT NULL THEN&#10;    add_cond('(reason LIKE ''%''||:CONTROL.F_SEARCH||''%'' OR patientid IN (SELECT p.id FROM patients p WHERE p.fullname LIKE ''%''||:CONTROL.F_SEARCH||''%'' OR p.phone LIKE ''%''||:CONTROL.F_SEARCH||''%''))');&#10;  END IF;&#10;  SET_BLOCK_PROPERTY('APPOINTMENTS', DEFAULT_WHERE, v_where);&#10;  GO_BLOCK('APPOINTMENTS');&#10;  EXECUTE_QUERY;&#10;END;"/>
+      <ProgramUnit Name="SET_APPT_STATUS" ProgramUnitType="Procedure" ProgramUnitText="PROCEDURE set_appt_status (p_status IN NUMBER) IS&#10;BEGIN&#10;  GO_BLOCK('APPOINTMENTS');&#10;  IF :APPOINTMENTS.ID IS NULL THEN&#10;    show_msg('اختر موعداً أولاً');&#10;    RETURN;&#10;  END IF;&#10;  :APPOINTMENTS.STATUS := p_status;&#10;  COMMIT_FORM;&#10;END;"/>
+      <Trigger Name="WHEN-NEW-FORM-INSTANCE" TriggerText="IF :PARAMETER.P_PATIENT_ID IS NULL THEN&#10;  :CONTROL.F_DATE_FROM := TRUNC(SYSDATE);&#10;  :CONTROL.F_DATE_TO := TRUNC(SYSDATE) + 6;&#10;END IF;&#10;apply_filter;"/>
+      <Trigger Name="ON-ERROR" TriggerText="DECLARE&#10;  v_code NUMBER        := ERROR_CODE;&#10;  v_type VARCHAR2(3)   := ERROR_TYPE;&#10;  v_text VARCHAR2(2000):= ERROR_TEXT;&#10;BEGIN&#10;  IF v_code IN (40100, 40352) THEN          -- at first / last record&#10;    NULL;&#10;  ELSIF v_code = 40202 THEN                  -- field must be entered&#10;    show_msg('هذا الحقل مطلوب');&#10;  ELSIF DBMS_ERROR_CODE BETWEEN -20999 AND -20000 THEN&#10;    show_msg(clean_err(DBMS_ERROR_TEXT));&#10;  ELSE&#10;    MESSAGE(v_type || '-' || TO_CHAR(v_code) || ': ' || v_text);&#10;  END IF;&#10;END;"/>
+      <Block Name="APPOINTMENTS" DatabaseBlock="true" QueryDataSourceName="APPOINTMENTS" QueryDataSourceType="Table" DMLDataName="APPOINTMENTS" RecordOrientation="Vertical" RecordsDisplayCount="12" QueryAllowed="true" InsertAllowed="true" UpdateAllowed="true" DeleteAllowed="true" OrderByClause="starttime" DMLReturnValue="true">
+         <Item Name="ID" ItemType="Text Item" DataType="Number" MaximumLength="10" DatabaseItem="true" ColumnName="ID" CanvasName="CANVAS1" XPosition="815" YPosition="130" Width="35" Height="14" Prompt="رقم" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" InsertAllowed="false" UpdateAllowed="false"/>
+         <Item Name="STARTTIME" ItemType="Text Item" DataType="Datetime" MaximumLength="16" DatabaseItem="true" ColumnName="STARTTIME" CanvasName="CANVAS1" XPosition="710" YPosition="130" Width="100" Height="14" Prompt="التاريخ والوقت" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" Required="true" FormatMask="DD/MM/YYYY HH24:MI"/>
+         <Item Name="DURATIONMINUTES" ItemType="Text Item" DataType="Number" MaximumLength="3" DatabaseItem="true" ColumnName="DURATIONMINUTES" CanvasName="CANVAS1" XPosition="665" YPosition="130" Width="40" Height="14" Prompt="المدة (د)" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" Required="true" InitializeValue="30"/>
+         <Item Name="PATIENTID" ItemType="Text Item" DataType="Number" MaximumLength="10" DatabaseItem="true" ColumnName="PATIENTID" CanvasName="CANVAS1" XPosition="610" YPosition="130" Width="50" Height="14" Prompt="رقم المريض" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" Required="true" LovName="LOV_PATIENTS">
+            <Trigger Name="WHEN-VALIDATE-ITEM" TriggerText="BEGIN&#10;  IF :APPOINTMENTS.PATIENTID IS NOT NULL THEN&#10;    SELECT fullname INTO :APPOINTMENTS.PATIENT_NAME FROM patients WHERE id = :APPOINTMENTS.PATIENTID;&#10;  END IF;&#10;EXCEPTION&#10;  WHEN NO_DATA_FOUND THEN&#10;    show_msg('رقم المريض غير موجود');&#10;    RAISE FORM_TRIGGER_FAILURE;&#10;END;"/>
+         </Item>
+         <Item Name="PATIENT_NAME" ItemType="Text Item" DataType="Char" MaximumLength="200" DatabaseItem="false" CanvasName="CANVAS1" XPosition="465" YPosition="130" Width="140" Height="14" Prompt="المريض" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" LovName="LOV_PATIENTS" Hint="اضغط F9 لاختيار المريض"/>
+         <Item Name="DOCTORID" ItemType="Text Item" DataType="Number" MaximumLength="10" DatabaseItem="true" ColumnName="DOCTORID" CanvasName="CANVAS1" XPosition="410" YPosition="130" Width="50" Height="14" Prompt="رقم الطبيب" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" Required="true" LovName="LOV_DOCTORS">
+            <Trigger Name="WHEN-VALIDATE-ITEM" TriggerText="BEGIN&#10;  IF :APPOINTMENTS.DOCTORID IS NOT NULL THEN&#10;    SELECT fullname, consultationfee INTO :APPOINTMENTS.DOCTOR_NAME, :APPOINTMENTS.FEE&#10;      FROM doctors WHERE id = :APPOINTMENTS.DOCTORID;&#10;  END IF;&#10;EXCEPTION&#10;  WHEN NO_DATA_FOUND THEN&#10;    show_msg('رقم الطبيب غير موجود');&#10;    RAISE FORM_TRIGGER_FAILURE;&#10;END;"/>
+         </Item>
+         <Item Name="DOCTOR_NAME" ItemType="Text Item" DataType="Char" MaximumLength="200" DatabaseItem="false" CanvasName="CANVAS1" XPosition="275" YPosition="130" Width="130" Height="14" Prompt="الطبيب" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" LovName="LOV_DOCTORS" Hint="اضغط F9 لاختيار الطبيب"/>
+         <Item Name="STATUS" ItemType="List Item" DataType="Number" MaximumLength="10" DatabaseItem="true" ColumnName="STATUS" CanvasName="CANVAS1" XPosition="205" YPosition="130" Width="65" Height="14" Prompt="الحالة" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" InitializeValue="0">
+            <ListItemElement Index="1" Name="مجدول" Value="0"/>
+            <ListItemElement Index="2" Name="مؤكد" Value="1"/>
+            <ListItemElement Index="3" Name="مكتمل" Value="2"/>
+            <ListItemElement Index="4" Name="ملغي" Value="3"/>
+            <ListItemElement Index="5" Name="لم يحضر" Value="4"/>
+         </Item>
+         <Item Name="FEE" ItemType="Text Item" DataType="Number" MaximumLength="12" DatabaseItem="true" ColumnName="FEE" CanvasName="CANVAS1" XPosition="145" YPosition="130" Width="55" Height="14" Prompt="الرسوم" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" FormatMask="999,990.00" InitializeValue="0"/>
+         <Item Name="REASON" ItemType="Text Item" DataType="Char" MaximumLength="500" DatabaseItem="true" ColumnName="REASON" CanvasName="CANVAS1" XPosition="10" YPosition="130" Width="130" Height="14" Prompt="سبب الزيارة" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Trigger Name="POST-QUERY" TriggerText="BEGIN&#10;  SELECT fullname INTO :APPOINTMENTS.PATIENT_NAME FROM patients WHERE id = :APPOINTMENTS.PATIENTID;&#10;  SELECT fullname INTO :APPOINTMENTS.DOCTOR_NAME  FROM doctors  WHERE id = :APPOINTMENTS.DOCTORID;&#10;EXCEPTION&#10;  WHEN NO_DATA_FOUND THEN NULL;&#10;END;"/>
+         <Trigger Name="WHEN-CREATE-RECORD" TriggerText=":APPOINTMENTS.STARTTIME := TRUNC(SYSDATE, 'HH24') + 1/24;&#10;:APPOINTMENTS.STATUS := 0;&#10;IF :PARAMETER.P_PATIENT_ID IS NOT NULL THEN&#10;  :APPOINTMENTS.PATIENTID := TO_NUMBER(:PARAMETER.P_PATIENT_ID);&#10;  SELECT fullname INTO :APPOINTMENTS.PATIENT_NAME FROM patients WHERE id = :APPOINTMENTS.PATIENTID;&#10;END IF;"/>
+         <Trigger Name="WHEN-VALIDATE-RECORD" TriggerText="BEGIN&#10;  IF :APPOINTMENTS.PATIENTID IS NULL OR :APPOINTMENTS.DOCTORID IS NULL OR :APPOINTMENTS.STARTTIME IS NULL THEN&#10;    show_msg('المريض والطبيب والتاريخ مطلوبة');&#10;    RAISE FORM_TRIGGER_FAILURE;&#10;  END IF;&#10;  IF :APPOINTMENTS.STATUS &lt;&gt; 3 AND&#10;     clinic_pkg.has_conflict(:APPOINTMENTS.DOCTORID, :APPOINTMENTS.STARTTIME,&#10;                             :APPOINTMENTS.DURATIONMINUTES, :APPOINTMENTS.ID) = 'Y' THEN&#10;    show_msg('يوجد موعد آخر للطبيب في نفس الوقت');&#10;    RAISE FORM_TRIGGER_FAILURE;&#10;  END IF;&#10;  IF :SYSTEM.RECORD_STATUS = 'NEW' OR :SYSTEM.RECORD_STATUS = 'INSERT' THEN&#10;    IF :APPOINTMENTS.STARTTIME &lt; SYSDATE THEN&#10;      IF NOT confirm_yes('وقت الموعد في الماضي. هل تريد المتابعة؟') THEN&#10;        RAISE FORM_TRIGGER_FAILURE;&#10;      END IF;&#10;    END IF;&#10;  END IF;&#10;END;"/>
+      </Block>
+      <Block Name="CONTROL" DatabaseBlock="false" RecordsDisplayCount="1">
+         <Item Name="F_DATE_FROM" ItemType="Text Item" DataType="Date" MaximumLength="10" DatabaseItem="false" CanvasName="CANVAS1" XPosition="770" YPosition="64" Width="75" Height="14" Prompt="من" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" FormatMask="DD/MM/YYYY"/>
+         <Item Name="F_DATE_TO" ItemType="Text Item" DataType="Date" MaximumLength="10" DatabaseItem="false" CanvasName="CANVAS1" XPosition="685" YPosition="64" Width="75" Height="14" Prompt="إلى" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" FormatMask="DD/MM/YYYY"/>
+         <Item Name="F_DOCTOR_ID" ItemType="Text Item" DataType="Number" MaximumLength="10" DatabaseItem="false" CanvasName="CANVAS1" XPosition="630" YPosition="64" Width="45" Height="14" Prompt="رقم الطبيب" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" LovName="LOV_FDOCTORS">
+            <Trigger Name="WHEN-VALIDATE-ITEM" TriggerText="BEGIN&#10;  IF :CONTROL.F_DOCTOR_ID IS NULL THEN&#10;    :CONTROL.F_DOCTOR_NAME := NULL;&#10;  ELSE&#10;    SELECT fullname INTO :CONTROL.F_DOCTOR_NAME FROM doctors WHERE id = :CONTROL.F_DOCTOR_ID;&#10;  END IF;&#10;EXCEPTION&#10;  WHEN NO_DATA_FOUND THEN&#10;    show_msg('رقم الطبيب غير موجود');&#10;    RAISE FORM_TRIGGER_FAILURE;&#10;END;"/>
+         </Item>
+         <Item Name="F_DOCTOR_NAME" ItemType="Text Item" DataType="Char" MaximumLength="200" DatabaseItem="false" CanvasName="CANVAS1" XPosition="505" YPosition="64" Width="115" Height="14" Prompt="الطبيب (F9)" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" LovName="LOV_FDOCTORS"/>
+         <Item Name="F_STATUS" ItemType="List Item" DataType="Number" MaximumLength="10" DatabaseItem="false" CanvasName="CANVAS1" XPosition="425" YPosition="64" Width="70" Height="14" Prompt="الحالة" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" InitializeValue="-1">
+            <ListItemElement Index="1" Name="الكل" Value="-1"/>
+            <ListItemElement Index="2" Name="مجدول" Value="0"/>
+            <ListItemElement Index="3" Name="مؤكد" Value="1"/>
+            <ListItemElement Index="4" Name="مكتمل" Value="2"/>
+            <ListItemElement Index="5" Name="ملغي" Value="3"/>
+            <ListItemElement Index="6" Name="لم يحضر" Value="4"/>
+         </Item>
+         <Item Name="F_SEARCH" ItemType="Text Item" DataType="Char" MaximumLength="100" DatabaseItem="false" CanvasName="CANVAS1" XPosition="275" YPosition="64" Width="140" Height="14" Prompt="بحث (مريض / هاتف / سبب)" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="BTN_SEARCH" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="215" YPosition="62" Width="50" Height="18" Label="بحث">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="apply_filter;"/>
+         </Item>
+         <Item Name="BTN_TODAY" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="160" YPosition="62" Width="50" Height="18" Label="اليوم">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText=":CONTROL.F_DATE_FROM := TRUNC(SYSDATE);&#10;:CONTROL.F_DATE_TO := TRUNC(SYSDATE);&#10;apply_filter;"/>
+         </Item>
+         <Item Name="BTN_WEEK" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="85" YPosition="62" Width="70" Height="18" Label="هذا الأسبوع">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText=":CONTROL.F_DATE_FROM := TRUNC(SYSDATE);&#10;:CONTROL.F_DATE_TO := TRUNC(SYSDATE) + 6;&#10;apply_filter;"/>
+         </Item>
+         <Item Name="BTN_ALL" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="30" YPosition="62" Width="50" Height="18" Label="الكل">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText=":CONTROL.F_DATE_FROM := NULL;&#10;:CONTROL.F_DATE_TO := NULL;&#10;:CONTROL.F_DOCTOR_ID := NULL;&#10;:CONTROL.F_DOCTOR_NAME := NULL;&#10;:CONTROL.F_STATUS := -1;&#10;:CONTROL.F_SEARCH := NULL;&#10;apply_filter;"/>
+         </Item>
+         <Item Name="BTN_NEW" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="796" YPosition="20" Width="54" Height="18" Label="جديد">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('APPOINTMENTS');&#10;CREATE_RECORD;"/>
+         </Item>
+         <Item Name="BTN_SAVE" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="736" YPosition="20" Width="54" Height="18" Label="حفظ">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('APPOINTMENTS');&#10;COMMIT_FORM;&#10;IF FORM_SUCCESS THEN&#10;  show_msg('تم الحفظ بنجاح');&#10;END IF;"/>
+         </Item>
+         <Item Name="BTN_DELETE" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="676" YPosition="20" Width="54" Height="18" Label="حذف">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('APPOINTMENTS');&#10;IF confirm_yes('هل تريد حذف السجل المحدد؟') THEN&#10;  DELETE_RECORD;&#10;  COMMIT_FORM;&#10;END IF;"/>
+         </Item>
+         <Item Name="BTN_REFRESH" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="609" YPosition="20" Width="61" Height="18" Label="تحديث">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="GO_BLOCK('APPOINTMENTS');&#10;EXECUTE_QUERY;"/>
+         </Item>
+         <Item Name="BTN_CONFIRM" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="542" YPosition="20" Width="61" Height="18" Label="تأكيد">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="set_appt_status(1);"/>
+         </Item>
+         <Item Name="BTN_COMPLETE" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="475" YPosition="20" Width="61" Height="18" Label="إكمال">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="set_appt_status(2);"/>
+         </Item>
+         <Item Name="BTN_CANCEL" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="408" YPosition="20" Width="61" Height="18" Label="إلغاء">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="IF confirm_yes('هل تريد إلغاء الموعد؟') THEN&#10;  set_appt_status(3);&#10;END IF;"/>
+         </Item>
+         <Item Name="BTN_NOSHOW" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="323" YPosition="20" Width="79" Height="18" Label="لم يحضر">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="set_appt_status(4);"/>
+         </Item>
+         <Item Name="BTN_EXIT" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="263" YPosition="20" Width="54" Height="18" Label="خروج">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="EXIT_FORM;"/>
+         </Item>
+      </Block>
+      <Window Name="WINDOW1" Title="الحجوزات" Width="860" Height="400" PrimaryCanvas="CANVAS1"/>
+   </FormModule>
+</Module>

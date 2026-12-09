@@ -1,0 +1,48 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<Module version="122010400" xmlns="http://xmlns.oracle.com/Forms">
+   <FormModule Name="CLINIC_MAIN" Title="نظام حجوزات العيادة" ConsoleWindow="WINDOW1" MenuModule="DEFAULT&amp;SMARTBAR">
+      <Coordinate CharacterCellWidth="5" RealUnit="Point" DefaultFontScaling="true" CharacterCellHeight="14" CoordinateSystem="Real"/>
+      <Canvas Name="CANVAS1" CanvasType="Content" WindowName="WINDOW1" Width="760" Height="360" ViewportWidth="760" ViewportHeight="360"/>
+      <Alert Name="AL_MSG" Title="تنبيه" AlertStyle="Note" AlertMessage=" " Button1Label="موافق" DefaultAlertButton="Button 1"/>
+      <Alert Name="AL_CONFIRM" Title="تأكيد" AlertStyle="Caution" AlertMessage=" " Button1Label="نعم" Button2Label="لا" DefaultAlertButton="Button 2"/>
+      <ProgramUnit Name="SHOW_MSG" ProgramUnitType="Procedure" ProgramUnitText="PROCEDURE show_msg (p_text IN VARCHAR2) IS&#10;  v_btn NUMBER;&#10;BEGIN&#10;  SET_ALERT_PROPERTY('AL_MSG', ALERT_MESSAGE_TEXT, p_text);&#10;  v_btn := SHOW_ALERT('AL_MSG');&#10;END;"/>
+      <ProgramUnit Name="CONFIRM_YES" ProgramUnitType="Function" ProgramUnitText="FUNCTION confirm_yes (p_text IN VARCHAR2) RETURN BOOLEAN IS&#10;  v_btn NUMBER;&#10;BEGIN&#10;  SET_ALERT_PROPERTY('AL_CONFIRM', ALERT_MESSAGE_TEXT, p_text);&#10;  v_btn := SHOW_ALERT('AL_CONFIRM');&#10;  RETURN v_btn = ALERT_BUTTON1;&#10;END;"/>
+      <ProgramUnit Name="CLEAN_ERR" ProgramUnitType="Function" ProgramUnitText="FUNCTION clean_err (p_err IN VARCHAR2) RETURN VARCHAR2 IS&#10;  v_txt VARCHAR2(2000) := p_err;&#10;  v_pos NUMBER;&#10;BEGIN&#10;  IF SUBSTR(v_txt, 1, 4) = 'ORA-' THEN&#10;    v_pos := INSTR(v_txt, ': ');&#10;    IF v_pos &gt; 0 THEN v_txt := SUBSTR(v_txt, v_pos + 2); END IF;&#10;  END IF;&#10;  v_pos := INSTR(v_txt, CHR(10));&#10;  IF v_pos &gt; 0 THEN v_txt := SUBSTR(v_txt, 1, v_pos - 1); END IF;&#10;  RETURN v_txt;&#10;END;"/>
+      <ProgramUnit Name="REFRESH_DASHBOARD" ProgramUnitType="Procedure" ProgramUnitText="PROCEDURE refresh_dashboard IS&#10;  v_total NUMBER; v_done NUMBER; v_canc NUMBER; v_up NUMBER;&#10;  v_pat NUMBER; v_doc NUMBER; v_rev NUMBER;&#10;BEGIN&#10;  clinic_pkg.dashboard_stats(TRUNC(SYSDATE), v_total, v_done, v_canc, v_up, v_pat, v_doc, v_rev);&#10;  :CONTROL.S_TODAY     := v_total;&#10;  :CONTROL.S_COMPLETED := v_done;&#10;  :CONTROL.S_CANCELLED := v_canc;&#10;  :CONTROL.S_UPCOMING  := v_up;&#10;  :CONTROL.S_PATIENTS  := v_pat;&#10;  :CONTROL.S_DOCTORS   := v_doc;&#10;  :CONTROL.S_REVENUE   := v_rev;&#10;  :CONTROL.TODAY_LABEL := TO_CHAR(SYSDATE, 'DD/MM/YYYY');&#10;  GO_BLOCK('TODAY');&#10;  EXECUTE_QUERY;&#10;END;"/>
+      <Trigger Name="WHEN-NEW-FORM-INSTANCE" TriggerText="refresh_dashboard;"/>
+      <Trigger Name="ON-ERROR" TriggerText="DECLARE&#10;  v_code NUMBER        := ERROR_CODE;&#10;  v_type VARCHAR2(3)   := ERROR_TYPE;&#10;  v_text VARCHAR2(2000):= ERROR_TEXT;&#10;BEGIN&#10;  IF v_code IN (40100, 40352) THEN          -- at first / last record&#10;    NULL;&#10;  ELSIF v_code = 40202 THEN                  -- field must be entered&#10;    show_msg('هذا الحقل مطلوب');&#10;  ELSIF DBMS_ERROR_CODE BETWEEN -20999 AND -20000 THEN&#10;    show_msg(clean_err(DBMS_ERROR_TEXT));&#10;  ELSE&#10;    MESSAGE(v_type || '-' || TO_CHAR(v_code) || ': ' || v_text);&#10;  END IF;&#10;END;"/>
+      <Block Name="CONTROL" DatabaseBlock="false" RecordsDisplayCount="1">
+         <Item Name="BTN_APPTS" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="660" YPosition="20" Width="84" Height="18" Label="الحجوزات">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="CALL_FORM('APPOINTMENTS');&#10;refresh_dashboard;"/>
+         </Item>
+         <Item Name="BTN_PATIENTS" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="570" YPosition="20" Width="84" Height="18" Label="المرضى">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="CALL_FORM('PATIENTS');&#10;refresh_dashboard;"/>
+         </Item>
+         <Item Name="BTN_DOCTORS" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="480" YPosition="20" Width="84" Height="18" Label="الأطباء">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="CALL_FORM('DOCTORS');&#10;refresh_dashboard;"/>
+         </Item>
+         <Item Name="BTN_REFRESH" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="390" YPosition="20" Width="84" Height="18" Label="تحديث">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="refresh_dashboard;"/>
+         </Item>
+         <Item Name="BTN_EXIT" ItemType="Push Button" DatabaseItem="false" CanvasName="CANVAS1" XPosition="300" YPosition="20" Width="84" Height="18" Label="خروج">
+            <Trigger Name="WHEN-BUTTON-PRESSED" TriggerText="EXIT_FORM;"/>
+         </Item>
+         <Item Name="S_TODAY" ItemType="Display Item" DataType="Number" MaximumLength="12" DatabaseItem="false" CanvasName="CANVAS1" XPosition="650" YPosition="75" Width="92" Height="14" Prompt="مواعيد اليوم" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="S_COMPLETED" ItemType="Display Item" DataType="Number" MaximumLength="12" DatabaseItem="false" CanvasName="CANVAS1" XPosition="550" YPosition="75" Width="92" Height="14" Prompt="المكتملة" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="S_CANCELLED" ItemType="Display Item" DataType="Number" MaximumLength="12" DatabaseItem="false" CanvasName="CANVAS1" XPosition="450" YPosition="75" Width="92" Height="14" Prompt="الملغاة" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="S_UPCOMING" ItemType="Display Item" DataType="Number" MaximumLength="12" DatabaseItem="false" CanvasName="CANVAS1" XPosition="350" YPosition="75" Width="92" Height="14" Prompt="القادمة خلال أسبوع" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="S_PATIENTS" ItemType="Display Item" DataType="Number" MaximumLength="12" DatabaseItem="false" CanvasName="CANVAS1" XPosition="250" YPosition="75" Width="92" Height="14" Prompt="عدد المرضى" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="S_DOCTORS" ItemType="Display Item" DataType="Number" MaximumLength="12" DatabaseItem="false" CanvasName="CANVAS1" XPosition="150" YPosition="75" Width="92" Height="14" Prompt="الأطباء النشطون" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center"/>
+         <Item Name="S_REVENUE" ItemType="Display Item" DataType="Number" MaximumLength="12" DatabaseItem="false" CanvasName="CANVAS1" XPosition="50" YPosition="75" Width="92" Height="14" Prompt="إيراد اليوم" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" FormatMask="999,990.00"/>
+         <Item Name="TODAY_LABEL" ItemType="Display Item" DataType="Char" MaximumLength="10" DatabaseItem="false" CanvasName="CANVAS1" XPosition="560" YPosition="108" Width="90" Height="14" Prompt="مواعيد اليوم:" PromptAttachmentEdge="Start"/>
+      </Block>
+      <Block Name="TODAY" DatabaseBlock="true" QueryDataSourceName="V_APPOINTMENTS" QueryDataSourceType="Table" RecordOrientation="Vertical" RecordsDisplayCount="10" QueryAllowed="true" InsertAllowed="false" UpdateAllowed="false" DeleteAllowed="false" WhereClause="appt_date = TRUNC(SYSDATE)" OrderByClause="starttime">
+         <Item Name="APPT_TIME" ItemType="Text Item" DataType="Char" MaximumLength="5" DatabaseItem="true" ColumnName="APPT_TIME" CanvasName="CANVAS1" XPosition="690" YPosition="145" Width="55" Height="14" Prompt="الوقت" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" InsertAllowed="false" UpdateAllowed="false"/>
+         <Item Name="PATIENT_NAME" ItemType="Text Item" DataType="Char" MaximumLength="200" DatabaseItem="true" ColumnName="PATIENT_NAME" CanvasName="CANVAS1" XPosition="515" YPosition="145" Width="170" Height="14" Prompt="المريض" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" InsertAllowed="false" UpdateAllowed="false"/>
+         <Item Name="PATIENT_PHONE" ItemType="Text Item" DataType="Char" MaximumLength="50" DatabaseItem="true" ColumnName="PATIENT_PHONE" CanvasName="CANVAS1" XPosition="415" YPosition="145" Width="95" Height="14" Prompt="الهاتف" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" InsertAllowed="false" UpdateAllowed="false"/>
+         <Item Name="DOCTOR_NAME" ItemType="Text Item" DataType="Char" MaximumLength="200" DatabaseItem="true" ColumnName="DOCTOR_NAME" CanvasName="CANVAS1" XPosition="240" YPosition="145" Width="170" Height="14" Prompt="الطبيب" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" InsertAllowed="false" UpdateAllowed="false"/>
+         <Item Name="STATUS_NAME" ItemType="Text Item" DataType="Char" MaximumLength="30" DatabaseItem="true" ColumnName="STATUS_NAME" CanvasName="CANVAS1" XPosition="160" YPosition="145" Width="75" Height="14" Prompt="الحالة" PromptAttachmentEdge="Top" PromptDisplayStyle="First Record" PromptAlign="Center" InsertAllowed="false" UpdateAllowed="false"/>
+      </Block>
+      <Window Name="WINDOW1" Title="نظام حجوزات العيادة" Width="760" Height="360" PrimaryCanvas="CANVAS1"/>
+   </FormModule>
+</Module>
